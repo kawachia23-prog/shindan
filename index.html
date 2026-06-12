@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>不倫タイプ診断</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif; background: #fff; color: #333; max-width: 480px; margin: 0 auto; padding: 24px 16px; }
+  h1 { font-size: 16px; font-weight: 600; margin-bottom: 8px; color: #D4537E; }
+  .intro-desc { font-size: 14px; color: #666; line-height: 1.8; margin-bottom: 24px; }
+  .start-btn { background: #D4537E; color: #fff; border: none; border-radius: 8px; padding: 14px 28px; font-size: 15px; cursor: pointer; width: 100%; font-weight: 500; }
+  .progress-bar { height: 4px; background: #eee; border-radius: 2px; margin-bottom: 24px; }
+  .progress-fill { height: 4px; background: #D4537E; border-radius: 2px; transition: width 0.3s; }
+  .q-num { font-size: 12px; color: #999; margin-bottom: 6px; }
+  .q-title { font-size: 15px; font-weight: 500; margin-bottom: 14px; line-height: 1.6; }
+  .choices { display: flex; flex-direction: column; gap: 8px; }
+  .choice-btn { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 12px 16px; font-size: 14px; color: #333; text-align: left; cursor: pointer; line-height: 1.5; transition: border-color 0.15s, background 0.15s; }
+  .choice-btn:hover { background: #fdf5f8; border-color: #D4537E; }
+  .choice-btn.selected { background: #fdf5f8; border-color: #D4537E; color: #D4537E; }
+  .choice-btn.none-btn { color: #999; font-size: 13px; }
+  .separator { height: 1px; background: #eee; margin: 4px 0; }
+  .back-btn { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px 20px; font-size: 13px; color: #999; cursor: pointer; margin-top: 12px; }
+  .result-card { border: 1px solid #eee; border-radius: 12px; padding: 20px; margin-top: 8px; }
+  .result-type { font-size: 18px; font-weight: 600; color: #333; margin-bottom: 8px; }
+  .result-tag { display: inline-block; background: #FBEAF0; color: #993556; font-size: 12px; padding: 4px 12px; border-radius: 20px; margin-bottom: 16px; }
+  .result-desc { font-size: 14px; color: #666; line-height: 1.8; margin-bottom: 16px; }
+  .result-msg { font-size: 14px; color: #333; line-height: 1.8; border-left: 3px solid #D4537E; padding-left: 12px; margin-bottom: 20px; }
+  .line-btn { background: #06C755; color: #fff; border: none; border-radius: 8px; padding: 14px; font-size: 14px; cursor: pointer; width: 100%; font-weight: 500; display: flex; align-items: center; justify-content: center; gap: 8px; text-decoration: none; }
+  .line-btn:hover { opacity: 0.9; }
+  .retry-btn { background: #fff; border: 1px solid #ddd; border-radius: 8px; padding: 10px 20px; font-size: 13px; color: #999; cursor: pointer; width: 100%; margin-top: 10px; }
+  .screen { display: none; }
+  .screen.active { display: block; }
+</style>
+</head>
+<body>
+
+<div id="screen-intro" class="screen active">
+  <h1>不倫タイプ診断</h1>
+  <p class="intro-desc">5つの質問に答えて、今のあなたの状況タイプを診断します。今の気持ちに一番近いものを選んでください。</p>
+  <button class="start-btn" onclick="startQuiz()">診断をはじめる</button>
+</div>
+
+<div id="screen-quiz" class="screen">
+  <div class="progress-bar"><div class="progress-fill" id="progress" style="width:0%"></div></div>
+  <div id="question-area"></div>
+  <button class="back-btn" id="back-btn" onclick="prevQuestion()">← 戻る</button>
+</div>
+
+<div id="screen-result" class="screen">
+  <div class="result-card" id="result-content"></div>
+</div>
+
+<script>
+const LINE_URL = "https://lin.ee/7tcPWN1";
+
+const questions = [
+  {
+    text: "今の関係で、彼への気持ちは？",
+    choices: [
+      { text: "本気で好き。彼のことしか考えられない", scores: { A:3,B:3,C:0,D:1,E:0 } },
+      { text: "好きだけど、夫（パートナー）のことも大切", scores: { A:0,B:0,C:0,D:3,E:1 } },
+      { text: "情はあるけど、恋愛感情は薄れてきた", scores: { A:0,B:0,C:2,D:0,E:3 } },
+      { text: "正直わからなくなってきた", scores: { A:1,B:1,C:1,D:1,E:2 } },
+      { text: "当てはまるものがない", scores: null }
+    ]
+  },
+  {
+    text: "彼との関係を一言で表すと？",
+    choices: [
+      { text: "お互い本気。でも状況が複雑", scores: { A:3,B:0,C:0,D:0,E:0 } },
+      { text: "私は本気だけど、彼の本気度が読めない", scores: { A:0,B:3,C:0,D:1,E:1 } },
+      { text: "身体の関係が中心になっている", scores: { A:0,B:0,C:3,D:0,E:1 } },
+      { text: "彼とも夫（パートナー）とも、どちらも大事", scores: { A:0,B:0,C:0,D:3,E:0 } },
+      { text: "なんとなく続いているだけな気がする", scores: { A:0,B:1,C:2,D:0,E:3 } },
+      { text: "当てはまるものがない", scores: null }
+    ]
+  },
+  {
+    text: "この先どうなりたいか、正直なところは？",
+    choices: [
+      { text: "彼と正式に一緒になりたい", scores: { A:2,B:2,C:0,D:0,E:0 } },
+      { text: "彼と一緒になりたいけど、自信がない", scores: { A:1,B:3,C:0,D:0,E:0 } },
+      { text: "今のまま続けばいいと思っている", scores: { A:0,B:0,C:3,D:2,E:1 } },
+      { text: "どうしたいか、まだわからない", scores: { A:1,B:1,C:1,D:2,E:2 } },
+      { text: "正直、もう終わりにしたい気持ちもある", scores: { A:0,B:0,C:1,D:0,E:3 } },
+      { text: "当てはまるものがない", scores: null }
+    ]
+  },
+  {
+    text: "一番しんどいと感じることは？",
+    choices: [
+      { text: "お互い覚悟はあるのに、状況が動かない", scores: { A:3,B:0,C:0,D:0,E:0 } },
+      { text: "彼の本気度が見えなくて不安", scores: { A:0,B:3,C:0,D:0,E:0 } },
+      { text: "都合よく使われている気がする", scores: { A:0,B:1,C:3,D:0,E:1 } },
+      { text: "夫（パートナー）にも彼にも罪悪感がある", scores: { A:0,B:0,C:0,D:3,E:0 } },
+      { text: "好きかどうかもわからないのに抜けられない", scores: { A:0,B:0,C:1,D:0,E:3 } },
+      { text: "当てはまるものがない", scores: null }
+    ]
+  },
+  {
+    text: "今の状況、誰かに相談できていますか？",
+    choices: [
+      { text: "誰にも言えない。ずっとひとりで抱えている", scores: { A:2,B:2,C:1,D:1,E:1 } },
+      { text: "ごく一部の友人には話せている", scores: { A:1,B:1,C:2,D:2,E:1 } },
+      { text: "誰にも話せないし、話す気にもなれない", scores: { A:1,B:1,C:2,D:1,E:2 } },
+      { text: "当てはまるものがない", scores: null }
+    ]
+  }
+];
+
+const types = {
+  A: {
+    name: "両想い・でも動けないタイプ",
+    tag: "W不倫・状況が複雑",
+    desc: "お互いの気持ちは本物。でも、それぞれに家庭や事情があって、なかなか動けない状況にいます。気持ちはあるのに先が見えない、そのもどかしさが一番しんどいはずです。",
+    msg: "覚悟はあるのに動けないのは、あなたが弱いからではありません。状況の整理と、次の一手を一緒に考えましょう。"
+  },
+  B: {
+    name: "片想い本気・彼が読めないタイプ",
+    tag: "自分だけ本気・不安が大きい",
+    desc: "あなたは本気なのに、彼の気持ちや本気度がわからない。連絡のペースや言葉の温度で一喜一憂して、気づけば疲弊していませんか。",
+    msg: "「私だけ本気なのかな」という不安は、放っておくほど大きくなります。自分の気持ちを整理するところから始めましょう。"
+  },
+  C: {
+    name: "身体だけ・ダラダラ続いているタイプ",
+    tag: "情はある・でも答えが出ない",
+    desc: "最初は違ったかもしれないけど、今は身体の関係が中心になっている。情はあるし、簡単には切れない。そんな状況の中で、ひとりで抱えてきた時間があったのではないでしょうか。",
+    msg: "今の気持ちがどんな形であっても、それはあなたの正直な状態です。一緒に、今の関係を少しずつ整理していきませんか。"
+  },
+  D: {
+    name: "夫も彼も両方好き・板挟みタイプ",
+    tag: "どちらも本物・だから苦しい",
+    desc: "夫（パートナー）のことも大切、彼のことも好き。どちらかを選べないから、ずっと宙ぶらりんな状態が続いています。罪悪感と愛情が混在して、自分でも整理できていないはずです。",
+    msg: "「どちらも好き」という気持ちは本物です。その気持ちをまず受け止めながら、あなたにとっての幸せを一緒に考えていきましょう。"
+  },
+  E: {
+    name: "気持ちが冷めてきた・でも抜けられないタイプ",
+    tag: "依存・惰性・抜け出したい",
+    desc: "正直、彼への気持ちは薄れてきた。でも習慣になっていたり、情があったり、なんとなく抜けられずにいる。「もう終わりにしたい」と思いながらも、踏み出せない状況です。",
+    msg: "「好きかどうかわからない」という気持ちも、立派な本音です。焦らなくていい。まず自分の気持ちを確認するところから、一緒に始めましょう。"
+  },
+  NONE: {
+    name: "まだ言葉にできていないタイプ",
+    tag: "整理中・気持ちが複雑",
+    desc: "今の自分の状況や気持ちを、どれかに当てはめることができなかったのかもしれません。それだけ、今の状況が複雑で、簡単には言葉にならないということではないでしょうか。",
+    msg: "何がつらいのかもわからない、そのモヤモヤした状態が一番しんどいこともあります。無料相談では、そのモヤモヤを一緒にほぐすところから始めることができます。"
+  }
+};
+
+let current = 0;
+let allAnswers = {};
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function startQuiz() {
+  current = 0;
+  allAnswers = {};
+  showScreen('screen-quiz');
+  renderQuestion();
+}
+
+function renderQuestion() {
+  const q = questions[current];
+  const pct = Math.round((current / questions.length) * 100);
+  document.getElementById('progress').style.width = pct + '%';
+  document.getElementById('back-btn').style.visibility = current === 0 ? 'hidden' : 'visible';
+
+  let html = `<div class="q-num">${current + 1} / ${questions.length}</div>
+    <div class="q-title">${q.text}</div>
+    <div class="choices">`;
+
+  q.choices.forEach((c, i) => {
+    const isNone = c.scores === null;
+    const selectedClass = allAnswers[current] === i ? ' selected' : '';
+    const noneClass = isNone ? ' none-btn' : '';
+    const separator = isNone ? `<div class="separator"></div>` : '';
+    html += `${separator}<button class="choice-btn${selectedClass}${noneClass}" onclick="selectChoice(${i})">${c.text}</button>`;
+  });
+
+  html += `</div>`;
+  document.getElementById('question-area').innerHTML = html;
+}
+
+function selectChoice(idx) {
+  allAnswers[current] = idx;
+  current++;
+  if (current < questions.length) {
+    renderQuestion();
+  } else {
+    showResult();
+  }
+}
+
+function prevQuestion() {
+  if (current === 0) return;
+  current--;
+  renderQuestion();
+}
+
+function showResult() {
+  const scores = { A:0, B:0, C:0, D:0, E:0 };
+  Object.keys(allAnswers).forEach(qIdx => {
+    const cIdx = allAnswers[qIdx];
+    const q = questions[parseInt(qIdx)];
+    if (q && q.choices[cIdx] && q.choices[cIdx].scores) {
+      Object.keys(q.choices[cIdx].scores).forEach(k => {
+        scores[k] += q.choices[cIdx].scores[k];
+      });
+    }
+  });
+
+  const total = Object.values(scores).reduce((a, b) => a + b, 0);
+  let t;
+  if (total === 0) {
+    t = types.NONE;
+  } else {
+    const top = Object.keys(scores).reduce((a, b) => scores[a] > scores[b] ? a : b);
+    t = types[top];
+  }
+
+  document.getElementById('result-content').innerHTML = `
+    <div class="result-type">${t.name}</div>
+    <span class="result-tag">${t.tag}</span>
+    <div class="result-desc">${t.desc}</div>
+    <div class="result-msg">${t.msg}</div>
+    <a class="line-btn" href="${LINE_URL}" target="_blank" rel="noopener noreferrer">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="white"><path d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.386c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.627-.63h2.386c.349 0 .63.285.63.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016c0 .27-.174.51-.432.596-.064.021-.133.031-.199.031-.211 0-.391-.09-.51-.25l-2.443-3.317v2.94c0 .344-.279.629-.631.629-.346 0-.626-.285-.626-.629V8.108c0-.27.173-.51.43-.595.06-.023.136-.033.194-.033.195 0 .375.105.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63.345 0 .63.285.63.63v4.771zm-5.741 0c0 .344-.282.629-.631.629-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.627-.63.349 0 .631.285.631.63v4.771zm-2.466.629H4.917c-.345 0-.63-.285-.63-.629V8.108c0-.345.285-.63.63-.63.348 0 .63.285.63.63v4.141h1.756c.348 0 .629.283.629.63 0 .344-.281.629-.629.629M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608.391.082.923.258 1.058.59.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645 1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314"/></svg>
+      無料相談はこちら（LINE）
+    </a>
+    <button class="retry-btn" onclick="startQuiz()">もう一度診断する</button>
+  `;
+  document.getElementById('progress').style.width = '100%';
+  showScreen('screen-result');
+}
+</script>
+</body>
+</html>
